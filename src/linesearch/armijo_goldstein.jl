@@ -2,6 +2,7 @@ export armijo_goldstein
 
 """
     t, ht, nbk, nbG = armijo_goldstein(h, h₀, slope)
+    t, ht, nbk, nbG = armijo_goldstein(h, nm, slope)
 
 Perform a line search from `x` along the direction `d` as defined by the `LineModel` `h(t) = f(x + t d)`, where `h₀ = h(0) = f(x)`, and `slope = h'(0) = ∇f(x)ᵀd`.
 The steplength is chosen to satisfy the Armijo-Goldstein conditions.
@@ -19,6 +20,7 @@ with `0 < τ₀ < τ₁ < 1`.
 
 - `h::LineModel{T, S, M}`: 1-D model along the search direction `d`, ``h(t) = f(x + t d)``
 - `h₀::T`: value of `h` at `t = 0`
+- `nm::Nmref`: acceptance reference. Both conditions use `reference(nm)` in place of `h₀`
 - `slope`: dot product of the gradient and the search direction, ``∇f(x)ᵀd``
 
 # Keyword arguments
@@ -50,7 +52,8 @@ This implementation follows the description given in
     DOI: 10.1080/02331934.2013.869809
 
   The method initializes an interval ` [t_low,t_up]` guaranteed to contain a point satifying both Armijo and Goldstein conditions, and then uses a bisection algorithm to find such a point.
-  The method is implemented with M=0 (see reference), i.e., Armijo and Goldstein conditions are satisfied only for the current value of the objective `h₀`.
+  The `h₀` method is the monotone case (M = 0 in the reference): both conditions use `h₀`.
+  An [`Nmref`](@ref) uses `reference(nm)` in both conditions, and `update_nm!(nm, ht)` runs only when both hold.
 
   # Examples
 
@@ -129,6 +132,71 @@ function armijo_goldstein(
   end
 
   verbose && @printf("  %4d %4d\n", nbk, nbG)
+
+  return (t, ht, nbk, nbG)
+end
+
+function armijo_goldstein(
+  h::LineModel,
+  nm::Nmref,
+  slope::T;
+  t::T = one(T),
+  τ₀::T = T(eps(T)^(1 / 4)),
+  τ₁::T = T(1) - eps(T),
+  γ₀::T = T(1 / 2),
+  γ₁::T = T(2),
+  bk_max::Int = 10,
+  bG_max::Int = 10,
+  verbose::Bool = false,
+) where {T <: AbstractFloat}
+  R = T(reference(nm))
+  t_low = T(0)
+  t_up = t
+  nbk = 0
+  nbG = 0
+
+  ht = obj(h, t)
+
+  armijo_fail::Bool = !armijo_condition(R, ht, τ₀, t, slope)
+  goldstein_fail::Bool = !goldstein_condition(R, ht, τ₁, t, slope)
+  if armijo_fail
+    while armijo_fail && (nbk < bk_max)
+      t_up = t
+      t *= γ₀
+      ht = obj(h, t)
+      nbk += 1
+      armijo_fail = !armijo_condition(R, ht, τ₀, t, slope)
+    end
+    goldstein_fail = !goldstein_condition(R, ht, τ₁, t, slope)
+    t_low = t
+  elseif goldstein_fail
+    while goldstein_fail && (nbG < bG_max)
+      t_low = t
+      t *= γ₁
+      ht = obj(h, t)
+      nbG += 1
+      goldstein_fail = !goldstein_condition(R, ht, τ₁, t, slope)
+    end
+    armijo_fail = !armijo_condition(R, ht, τ₀, t, slope)
+    t_up = t
+  end
+
+  while (armijo_fail && (nbk < bk_max)) || (goldstein_fail && (nbG < bG_max))
+    t = (t_up - t_low) / 2
+    if armijo_fail
+      t_up = t
+      nbk += 1
+    elseif goldstein_fail
+      t_low = t
+      nbG += 1
+    end
+    ht = obj(h, t)
+    armijo_fail = !armijo_condition(R, ht, τ₀, t, slope)
+    goldstein_fail = !goldstein_condition(R, ht, τ₁, t, slope)
+  end
+
+  verbose && @printf("  %4d %4d\n", nbk, nbG)
+  (!armijo_fail && !goldstein_fail) && update_nm!(nm, ht)
 
   return (t, ht, nbk, nbG)
 end
