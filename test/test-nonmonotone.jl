@@ -89,6 +89,28 @@ end
   @test nmfail.pos == 1
 end
 
+@testset "update_nm = false leaves the reference to the caller" begin
+  nlp = ADNLPModel(x -> x[1]^2, [0.1])
+  lm = LineModel(nlp, nlp.meta.x0, [-1.0])
+  slope = grad(lm, 0.0)
+  g = zeros(1)
+
+  nm = GLL(Float64, 2)
+  set_nm!(nm, 1.0)
+  hist = copy(nm.hist)
+  t, _, ht, _, _ = armijo_wolfe(lm, nm, slope, g; update_nm = false)
+  @test t == 1
+  @test nm.hist == hist
+  @test nm.pos == 1
+  t, ht, _, _ = armijo_goldstein(lm, nm, slope; update_nm = false)
+  @test t == 1
+  @test nm.hist == hist
+  @test nm.pos == 1
+  # Same step as the h₀ method with h₀ = reference(nm).
+  @test armijo_wolfe(lm, nm, slope, g; update_nm = false) == armijo_wolfe(lm, reference(nm), slope, g)
+  @test armijo_goldstein(lm, nm, slope; update_nm = false) == armijo_goldstein(lm, reference(nm), slope)
+end
+
 struct BareNmref <: Nmref{Float64} end
 
 @testset "a custom reference must implement the three methods" begin

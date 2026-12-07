@@ -32,7 +32,8 @@ with `0 < τ₀ < τ₁ < 1`.
 - `γ₁::T = T(2)`: look-ahead step length mutliplicative factor (γ₁ > 1)
 - `bk_max`: maximum number of backtracks (default: `10`);
 - `bG_max`: maximum number of increases (default: `10`);
-- `verbose`: whether to print information (default: `false`).
+- `verbose`: whether to print information (default: `false`);
+- `update_nm`: with an `Nmref`, whether to call `update_nm!(nm, ht)` when both conditions hold (default: `true`).
 
 # Outputs
 
@@ -53,7 +54,8 @@ This implementation follows the description given in
 
   The method initializes an interval ` [t_low,t_up]` guaranteed to contain a point satifying both Armijo and Goldstein conditions, and then uses a bisection algorithm to find such a point.
   The `h₀` method is the monotone case (M = 0 in the reference): both conditions use `h₀`.
-  An [`Nmref`](@ref) uses `reference(nm)` in both conditions, and `update_nm!(nm, ht)` runs only when both hold.
+  An [`Nmref`](@ref) uses `reference(nm)` in both conditions. With `update_nm = true` (default), `update_nm!(nm, ht)`
+  runs only when both hold. Pass `update_nm = false` when the caller decides acceptance and updates `nm` itself.
 
   # Examples
 
@@ -148,6 +150,7 @@ function armijo_goldstein(
   bk_max::Int = 10,
   bG_max::Int = 10,
   verbose::Bool = false,
+  update_nm::Bool = true,
 ) where {T <: AbstractFloat}
   R = T(reference(nm))
   t_low = T(0)
@@ -196,7 +199,7 @@ function armijo_goldstein(
   end
 
   verbose && @printf("  %4d %4d\n", nbk, nbG)
-  (!armijo_fail && !goldstein_fail) && update_nm!(nm, ht)
+  update_nm && !armijo_fail && !goldstein_fail && update_nm!(nm, ht)
 
   return (t, ht, nbk, nbG)
 end

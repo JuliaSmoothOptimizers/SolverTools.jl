@@ -23,7 +23,8 @@ The final steplength may only satisfy Armijo's condition.
 
 `nm` is an [`Nmref`](@ref). Every Armijo comparison, including the Hager–Zhang
 safeguard, uses `reference(nm)` in place of `h₀`. The Wolfe condition is unchanged.
-`update_nm!(nm, ht)` runs only when the Armijo condition holds on exit.
+With `update_nm = true` (default), `update_nm!(nm, ht)` runs only when the Armijo condition
+holds on exit. Pass `update_nm = false` when the caller decides acceptance and updates `nm` itself.
 The `h₀` method is the monotone case.
 
 The output is the following:
@@ -39,7 +40,8 @@ The following keyword arguments can be provided:
 - `τ₁`: slope factor in the Wolfe condition. It should satisfy `τ₁ > τ₀` (default `0.9999`);
 - `bk_max`: maximum number of backtracks (default `10`);
 - `bW_max`: maximum number of increases (default `5`);
-- `verbose`: whether to print information (default `false`).
+- `verbose`: whether to print information (default `false`);
+- `update_nm`: with an `Nmref`, whether to call `update_nm!(nm, ht)` when the Armijo condition holds (default `true`).
 """
 function armijo_wolfe(
   h::LineModel,
@@ -109,6 +111,7 @@ function armijo_wolfe(
   bk_max::Int = 10,
   bW_max::Int = 5,
   verbose::Bool = false,
+  update_nm::Bool = true,
 ) where {T <: AbstractFloat}
   R = T(reference(nm))
   nbk = 0
@@ -148,7 +151,7 @@ function armijo_wolfe(
   end
 
   verbose && @printf("  %4d %4d\n", nbk, nbW)
-  Armijo && update_nm!(nm, ht)
+  update_nm && Armijo && update_nm!(nm, ht)
 
   return (t, good_grad, ht, nbk, nbW)
 end
