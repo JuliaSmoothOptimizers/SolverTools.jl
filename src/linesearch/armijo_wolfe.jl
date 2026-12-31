@@ -14,7 +14,7 @@ h(t) ≤ h₀ + τ₀ t h'(0)
 ```
 and the Wolfe condition is
 ```math
-h'(t) ≤ τ₁ h'(0).
+h'(t) ≥ τ₁ h'(0).
 ```
 Initially the step is increased trying to satisfy the Wolfe condition.
 Afterwards, only backtracking is performed in order to try to satisfy the Armijo condition.
@@ -30,7 +30,7 @@ The output is the following:
 The following keyword arguments can be provided:
 - `t`: starting steplength (default `1`);
 - `τ₀`: slope factor in the Armijo condition (default `max(1e-4, √ϵₘ)`);
-- `τ₁`: slope factor in the Wolfe condition. It should satisfy `τ₁ > τ₀` (default `0.9999`);
+- `τ₁`: slope factor in the Wolfe condition. It should satisfy `τ₀ < τ₁ < 1` (default `min(T(0.9999), one(T) - eps(T))`);
 - `bk_max`: maximum number of backtracks (default `10`);
 - `bW_max`: maximum number of increases (default `5`);
 - `verbose`: whether to print information (default `false`).
@@ -42,7 +42,7 @@ function armijo_wolfe(
   g::AbstractVector{T};
   t::T = one(T),
   τ₀::T = max(T(1.0e-4), sqrt(eps(T))),
-  τ₁::T = T(0.9999),
+  τ₁::T = min(T(0.9999), one(T) - eps(T)),
   bk_max::Int = 10,
   bW_max::Int = 5,
   verbose::Bool = false,

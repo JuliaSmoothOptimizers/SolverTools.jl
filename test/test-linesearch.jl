@@ -127,6 +127,21 @@ end
 
   @testset "Armijo-Wolfe" begin
     test_armijo_wolfe(Vector{Float64})
+
+    @testset "Float16 Wolfe slope factor" begin
+      T = Float16
+      nlp = ADNLPModel(x -> -x[1] + (eps(T) / T(4)) * x[1]^2, zeros(T, 1), matrix_free = true)
+      lm = LineModel(nlp, nlp.meta.x0, ones(T, 1))
+      g = zeros(T, 1)
+      h₀, slope = obj(lm, zero(T)), grad(lm, zero(T))
+      t, good_grad, ht, nbk, nbW = armijo_wolfe(lm, h₀, slope, g)
+      @test t == T(5)
+      @test nbW == 1
+      @test grad(lm, t) >= (one(T) - eps(T)) * slope
+      @test ht <= h₀ + max(T(1.0e-4), sqrt(eps(T))) * t * slope
+      @test nbk == 0
+      @test good_grad
+    end
   end
 
   if CUDA.functional()
